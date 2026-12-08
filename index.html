@@ -110,7 +110,52 @@ function settingPanel(tab){const p=$('#settingPanel');if(tab==='fields'){const c
 
 function customFieldModal(){showModal('Add custom lead field',`<form id="customFieldForm"><div class="form-grid"><div class="form-group"><label>Field label *</label><input class="field" name="label" required placeholder="e.g. Preferred batch"></div><div class="form-group"><label>Unique field ID *</label><input class="field" name="fieldId" required placeholder="preferredBatch"></div><div class="form-group"><label>Division</label><select class="field" name="division"><option value="both">Both divisions</option><option value="service">Service</option><option value="academic">Academy</option></select></div><div class="form-group"><label>Field type</label><select class="field" name="type"><option value="text">Text</option><option value="number">Number</option><option value="date">Date</option><option value="select">Dropdown</option><option value="textarea">Long text</option></select></div><div class="form-group"><label>Dropdown options (comma separated)</label><input class="field" name="options" placeholder="Morning, Afternoon, Evening"></div><div class="form-group"><label>Section</label><select class="field" name="section"><option value="additional">Additional information</option><option value="essential">Essential information</option></select></div><div class="form-group"><label><input type="checkbox" name="required"> Required</label></div><div class="form-group"><label><input type="checkbox" name="visible" checked> Visible</label></div></div></form>`,`<button class="btn" data-close>Cancel</button><button class="btn primary" id="saveCustomField">Create field</button>`);$('#saveCustomField').onclick=async()=>{const f=$('#customFieldForm');if(!f.reportValidity())return;const x=Object.fromEntries(new FormData(f).entries());x.required=f.required.checked;x.visible=f.visible.checked;x.active=true;x.optionsJson=JSON.stringify((x.options||'').split(',').map(s=>s.trim()).filter(Boolean));x.sortOrder=100;delete x.options;try{await api('saveCustomField',{field:x});await loadBoot();closeModal();settingPanel('fields');toast('Custom field created.')}catch(e){toast(e.message,true)}}}
 function referenceModal(cfg,item){const id=cfg.id;showModal(item?'Edit '+cfg.title:'Add '+cfg.title,`<form id="referenceForm"><div class="form-grid"><div class="form-group"><label>Name *</label><input class="field" name="name" required value="${esc(item?.name||'')}"></div><div class="form-group"><label>Stable ID *</label><input class="field" name="${id}" required value="${esc(item?.[id]||'')}" ${item?'readonly':''} placeholder="e.g. new-stage"></div><div class="form-group"><label>Division</label><select class="field" name="division"><option value="both" ${!item||item.division==='both'?'selected':''}>Both</option><option value="service" ${item?.division==='service'?'selected':''}>Service</option><option value="academic" ${item?.division==='academic'?'selected':''}>Academy</option></select></div>${cfg.sheet==='STATUSES'?`<div class="form-group"><label>Order</label><input class="field" name="sortOrder" type="number" value="${esc(item?.sortOrder||10)}"></div><div class="form-group"><label><input type="checkbox" name="isFinal" ${String(item?.isFinal)==='true'?'checked':''}> Final stage</label></div>`:''}<div class="form-group"><label><input type="checkbox" name="active" ${!item||String(item.active)==='true'?'checked':''}> Active</label></div></div></form>`,`<button class="btn" data-close>Cancel</button><button class="btn primary" id="saveReference">Save</button>`);$('#saveReference').onclick=async()=>{const f=$('#referenceForm');if(!f.reportValidity())return;const x=Object.fromEntries(new FormData(f).entries());x.active=f.active.checked;if(cfg.sheet==='STATUSES')x.isFinal=f.isFinal.checked;try{await api('saveReference',{sheetName:cfg.sheet,item:x});await loadBoot();closeModal();settingPanel(cfg.sheet==='STATUSES'?'stages':cfg.sheet==='SOURCES'?'sources':'reasons');toast('Configuration saved.')}catch(e){toast(e.message,true)}}}
-// Boot
+
+
+function reportsPage(){
+  const leads = state.leads || [];
+  const stages = state.boot?.statuses || [];
+  const service = leads.filter(l => l.division === 'service').length;
+  const academy = leads.filter(l => l.division === 'academic').length;
+  const converted = leads.filter(l => l.status === 'converted').length;
+  const lost = leads.filter(l => l.status === 'lost').length;
+
+  $('#page').innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1>CRM Reports</h1>
+        <p>Overview of lead performance across your divisions.</p>
+      </div>
+    </div>
+    <div class="grid stats">
+      ${statCard('Total Leads', leads.length, 'All accessible leads', '♧')}
+      ${statCard('Service Leads', service, 'Service Division', '▣')}
+      ${statCard('Academy Leads', academy, 'Navi Infosys Academy', '⌂')}
+      ${statCard('Converted', converted, 'Successfully converted', '✓')}
+    </div>
+    <div class="grid" style="grid-template-columns:1fr 1fr">
+      <div class="card panel">
+        <h2 class="section-title">Lead stages</h2>
+        ${stages.map(s => {
+          const count = leads.filter(l => l.status === s.statusId).length;
+          return `<p style="display:flex;justify-content:space-between">
+            <span>${esc(s.name)}</span><b>${count}</b>
+          </p>`;
+        }).join('')}
+      </div>
+      <div class="card panel">
+        <h2 class="section-title">Conversion summary</h2>
+        <p>Converted leads: <b>${converted}</b></p>
+        <p>Lost leads: <b>${lost}</b></p>
+        <p>Other active leads: <b>${leads.length - converted - lost}</b></p>
+      </div>
+    </div>`;
+}
+
+  
+
+  
+  // Boot
 (async()=>{if(!state.token){loginView();return}try{await loadBoot();render()}catch(e){sessionStorage.removeItem('navyToken');state.token='';loginView()}})();
 </script>
 </body></html>
