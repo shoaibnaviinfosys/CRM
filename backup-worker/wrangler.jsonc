@@ -1,0 +1,22 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "navi-crm-backup",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-08",
+  "triggers": {
+    "crons": ["0 * * * *"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "navicrm",
+      "database_id": "8e04f7b5-d29c-468b-a377-2e86c52520b0"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BACKUPS",
+      "bucket_name": "navicrm-backups"
+    }
+  ]
+}
