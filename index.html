@@ -65,7 +65,18 @@ function canAccessDivisionClient(div){
 }
   
   
-  function render(){if(!state.user){loginView();return}$('#root').innerHTML=shell();document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page));$('#logout').onclick=logout;$('#menuBtn').onclick=()=>$('#sidebar').classList.toggle('open');$('#refreshWorkspace').onclick=refreshWorkspace;$('#changePassword').onclick=myAccountModal;go('home')}
+  function render(){if(!state.user){loginView();return}$('#root').innerHTML=shell();
+                    $('#root').innerHTML=shell();
+
+document.querySelectorAll(
+  '[data-page="service"], [data-page="academic"]'
+).forEach(btn => {
+  btn.classList.toggle(
+    'hidden',
+    !canAccessDivisionClient(btn.dataset.page)
+  );
+});
+                    document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page));$('#logout').onclick=logout;$('#menuBtn').onclick=()=>$('#sidebar').classList.toggle('open');$('#refreshWorkspace').onclick=refreshWorkspace;$('#changePassword').onclick=myAccountModal;go('home')}
 
 function myAccountModal(){showModal('My account',`<form id="myAccountForm"><div class="form-group"><label>Full name</label><input class="field" name="name" required value="${esc(state.user.name||'')}"></div><div class="form-group" style="margin-top:12px"><label>Username</label><input class="field" name="username" required value="${esc(state.user.username||state.user.email||'')}"></div><div class="form-group" style="margin-top:12px"><label>Current password (required to save)</label><input class="field" type="password" name="currentPassword" required></div><div class="form-group" style="margin-top:12px"><label>New password (optional; minimum 10 characters)</label><input class="field" type="password" name="newPassword" minlength="10" autocomplete="new-password"></div></form>`,`<button class="btn" data-close>Cancel</button><button class="btn primary" id="saveMyAccount">Save account</button>`);$('#saveMyAccount').onclick=async()=>{const f=$('#myAccountForm');if(!f.reportValidity())return;const d=Object.fromEntries(new FormData(f).entries());try{await api('updateMyAccount',d);toast('Account updated. Please sign in again.');closeModal();logout()}catch(e){toast(e.message,true)}}}
 
