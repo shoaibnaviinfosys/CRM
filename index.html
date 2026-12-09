@@ -121,6 +121,14 @@ async function syncCRM(){
     crmSyncRunning = false;
   }
 }
+
+
+setInterval(syncCRM,5000);
+
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden) syncCRM();
+});
+  
   
 function homePage(){
 const all=state.user?.role==='admin'
