@@ -115,7 +115,7 @@ async function checkNewLeads_(DB,token){
   return marker?.value||'';
 }
 
-{return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}})}
+
 
 const KEY_FIELDS={LEADS:'leadId',USERS:'userId',ACTIVITIES:'activityId',FOLLOWUPS:'followupId',ASSIGNMENT_HISTORY:'assignmentId',SETTINGS:'key',CUSTOM_FIELDS:'fieldId',FIELD_CONFIG:'fieldKey',CUSTOM_FIELD_VALUES:'leadId',IMPORT_LOGS:'importId',AUDIT_LOGS:'auditId',SESSIONS:'tokenHash',DIVISIONS:'divisionId',SOURCES:'sourceId',STATUSES:'statusId',LOST_REASONS:'reasonId'};
 async function initStore(DB){
