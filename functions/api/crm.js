@@ -166,11 +166,16 @@ async function route_(a,b,env){
 
 case 'moveLeadToDeleted':return moveLeadToDeleted_(user,b);
 
+      case 'moveLeadsToDeleted':return moveLeadsToDeleted_(user,b);
+
 
 case 'listDeletedLeads':return listDeletedLeads_(user);
 
 
       case 'restoreDeletedLead':return restoreDeletedLead_(user,b);
+
+
+      case 'restoreDeletedLeads':return restoreDeletedLeads_(user,b);
       
       
     case 'addActivity':return addActivity_(user,b);
@@ -287,6 +292,40 @@ function moveLeadToDeleted_(u,b){
     throw new Error('Lead is already in Deleted Leads.');
   }
 
+
+function moveLeadsToDeleted_(u,b){
+  requirePermission_(u,'deleteLeads');
+
+  const ids=[...new Set((b.leadIds||[]).filter(Boolean))];
+
+  if(!ids.length)throw new Error('Select at least one lead.');
+
+  const leads=ids.map(id=>getLead_(id));
+
+  leads.forEach(lead=>{
+    ensureLeadAccess_(u,lead,true);
+    if(lead.deletedAt){
+      throw new Error('One or more selected leads are already deleted.');
+    }
+  });
+
+  const t=now_();
+
+  leads.forEach(lead=>{
+    lead.deletedAt=t;
+    lead.deletedBy=u.userId;
+    lead.updatedAt=t;
+    lead.updatedBy=u.userId;
+
+    upsert_(db_().getSheetByName('LEADS'),'leadId',lead.leadId,lead);
+
+    audit_(u,'DELETE_LEAD','LEAD',lead.leadId,'Lead moved to Deleted Leads');
+  });
+
+  return {success:true,count:leads.length};
+}
+  
+
   const t=now_();
   lead.deletedAt=t;
   lead.deletedBy=u.userId;
@@ -319,6 +358,55 @@ function restoreDeletedLead_(u,b){
   if(!lead.deletedAt){
     throw new Error('Lead is not in Deleted Leads.');
   }
+
+
+function restoreDeletedLeads_(u,b){
+  requireAdmin_(u);
+
+  const ids=[...new Set((b.leadIds||[]).filter(Boolean))];
+
+  if(!ids.length)throw new Error('Select at least one lead.');
+
+  const leads=ids.map(id=>getLead_(id));
+
+  leads.forEach(lead=>{
+    if(!lead.deletedAt){
+      throw new Error('One or more leads are not deleted.');
+    }
+
+
+function permanentlyDeleteLead_(u,b){
+  requireAdmin_(u);
+
+  const lead=getLead_(b.leadId);
+
+  if(!lead.deletedAt){
+    throw new Error('Only deleted leads can be permanently deleted.');
+  }
+
+  return {
+    success:true,
+    leadId:lead.leadId
+  };
+}
+    
+    
+  });
+
+  leads.forEach(lead=>{
+    lead.deletedAt='';
+    lead.deletedBy='';
+    lead.updatedAt=now_();
+    lead.updatedBy=u.userId;
+
+    upsert_(db_().getSheetByName('LEADS'),'leadId',lead.leadId,lead);
+
+    audit_(u,'RESTORE_LEAD','LEAD',lead.leadId,'Lead restored from Deleted Leads');
+  });
+
+  return {success:true,count:leads.length};
+}
+  
 
   lead.deletedAt='';
   lead.deletedBy='';
