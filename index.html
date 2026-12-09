@@ -107,14 +107,20 @@ let crmSyncRunning = false;
 
 async function syncCRM(){
   if(crmSyncRunning || !state.token || document.hidden) return;
-
   if(document.querySelector('.modal-backdrop')) return;
 
   crmSyncRunning = true;
 
   try{
+    const previousData = JSON.stringify(state.leads);
+
     await refreshLeads();
-    renderPage();
+
+    const currentData = JSON.stringify(state.leads);
+
+    if(previousData !== currentData){
+      renderPage();
+    }
   }catch(e){
     console.warn('CRM background sync:',e.message);
   }finally{
