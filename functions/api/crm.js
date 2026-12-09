@@ -265,6 +265,32 @@ if (
   return all.sort((a,b)=>new Date(b.updatedAt||0)-new Date(a.updatedAt||0));
 }
 function deleteLead_(u,b){requirePermission_(u,'deleteLeads');const lead=getLead_(b.leadId);ensureLeadAccess_(u,lead,true);lead.archived=true;lead.updatedAt=now_();lead.updatedBy=u.userId;upsert_(db_().getSheetByName('LEADS'),'leadId',lead.leadId,lead);audit_(u,'ARCHIVE_LEAD','LEAD',lead.leadId,'Lead archived by user');return {success:true}}
+
+
+function moveLeadToDeleted_(u,b){
+  requirePermission_(u,'deleteLeads');
+
+  const lead=getLead_(b.leadId);
+  ensureLeadAccess_(u,lead,true);
+
+  if(lead.deletedAt){
+    throw new Error('Lead is already in Deleted Leads.');
+  }
+
+  const t=now_();
+  lead.deletedAt=t;
+  lead.deletedBy=u.userId;
+  lead.updatedAt=t;
+  lead.updatedBy=u.userId;
+
+  upsert_(db_().getSheetByName('LEADS'),'leadId',lead.leadId,lead);
+
+  audit_(u,'DELETE_LEAD','LEAD',lead.leadId,'Lead moved to Deleted Leads');
+
+  return {success:true};
+}
+
+
 async function saveLead_(u,l){
   const sh=db_().getSheetByName('LEADS'), isNew=!l.leadId;
   requirePermission_(u,isNew?'addLeads':'editLeads');
