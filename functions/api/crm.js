@@ -39,6 +39,26 @@ if(body.action==='checkNewLeads'){
     catch (err) { throw err; }
     await flushStore(env.DB);
 
+
+if(
+  (body.action==='permanentlyDeleteLead' && result?.leadId) ||
+  (body.action==='permanentlyDeleteLeads' && result?.leadIds?.length)
+){
+  const ids=body.action==='permanentlyDeleteLead'
+    ? [result.leadId]
+    : result.leadIds;
+
+  for(const id of ids){
+    await env.DB.prepare(
+      "DELETE FROM crm_records WHERE table_name='LEADS' AND record_id=?"
+    ).bind(id).run();
+
+    await env.DB.prepare(
+      "DELETE FROM crm_records WHERE table_name='ACTIVITIES' AND json_extract(data_json,'$.leadId')=?"
+    ).bind(id).run();
+  }
+}
+
 if(body.action==='saveLead' && !body.lead?.leadId && result?.leadId){
   await env.DB.prepare(
     "INSERT OR REPLACE INTO crm_meta (key,value) VALUES ('latest_lead_id',?)"
@@ -176,6 +196,13 @@ case 'listDeletedLeads':return listDeletedLeads_(user);
 
 
       case 'restoreDeletedLeads':return restoreDeletedLeads_(user,b);
+
+case 'permanentlyDeleteLead':return permanentlyDeleteLead_(user,b);
+
+
+
+
+      case 'permanentlyDeleteLeads':return permanentlyDeleteLeads_(user,b);
       
       
     case 'addActivity':return addActivity_(user,b);
@@ -383,6 +410,29 @@ function permanentlyDeleteLead_(u,b){
   if(!lead.deletedAt){
     throw new Error('Only deleted leads can be permanently deleted.');
   }
+
+
+function permanentlyDeleteLeads_(u,b){
+  requireAdmin_(u);
+
+  const ids=[...new Set((b.leadIds||[]).filter(Boolean))];
+
+  if(!ids.length)throw new Error('Select at least one lead.');
+
+  const leads=ids.map(id=>getLead_(id));
+
+  leads.forEach(lead=>{
+    if(!lead.deletedAt){
+      throw new Error('Only deleted leads can be permanently deleted.');
+    }
+  });
+
+  return {
+    success:true,
+    leadIds:leads.map(lead=>lead.leadId)
+  };
+}
+  
 
   return {
     success:true,
