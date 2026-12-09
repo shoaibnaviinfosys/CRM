@@ -103,7 +103,9 @@ function isFinalStageClient(status){return ['converted','lost'].includes(status)
 function statCard(label,value,foot,icon){return `<div class="card stat"><div class="stat-top"><span>${label}</span><span>${icon||'•'}</span></div><div class="stat-num">${value}</div><div class="stat-foot">${foot||''}</div></div>`}
 function renderPage(){const p=$('#page');if(!p)return;({home:homePage,leads:leadsPage,service:()=>divisionPage('service'),academic:()=>divisionPage('academic'),followups:followupsPage,activities:activitiesPage,employees:employeesPage,reports:reportsPage,import:importPage,settings:settingsPage}[state.page]||homePage)()}
 
+
 let crmSyncRunning = false;
+let crmLastFullSync = 0;
 
 async function syncCRM(){
   if(crmSyncRunning || !state.token || document.hidden) return;
@@ -112,14 +114,18 @@ async function syncCRM(){
   crmSyncRunning = true;
 
   try{
-    const previousData = JSON.stringify(state.leads);
+    const now = Date.now();
 
-    await refreshLeads();
+    if(now - crmLastFullSync >= 30000){
+      const previousData = JSON.stringify(state.leads);
 
-    const currentData = JSON.stringify(state.leads);
+      await refreshLeads();
 
-    if(previousData !== currentData){
-      renderPage();
+      crmLastFullSync = now;
+
+      if(previousData !== JSON.stringify(state.leads)){
+        renderPage();
+      }
     }
   }catch(e){
     console.warn('CRM background sync:',e.message);
@@ -128,13 +134,15 @@ async function syncCRM(){
   }
 }
 
-
 setInterval(syncCRM,5000);
 
 document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden) syncCRM();
+  if(!document.hidden){
+    crmLastFullSync = 0;
+    syncCRM();
+  }
 });
-  
+
   
 function homePage(){
 const all=state.user?.role==='admin'
