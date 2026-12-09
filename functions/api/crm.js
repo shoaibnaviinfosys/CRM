@@ -309,6 +309,7 @@ if (
 function deleteLead_(u,b){requirePermission_(u,'deleteLeads');const lead=getLead_(b.leadId);ensureLeadAccess_(u,lead,true);lead.archived=true;lead.updatedAt=now_();lead.updatedBy=u.userId;upsert_(db_().getSheetByName('LEADS'),'leadId',lead.leadId,lead);audit_(u,'ARCHIVE_LEAD','LEAD',lead.leadId,'Lead archived by user');return {success:true}}
 
 
+
 function moveLeadToDeleted_(u,b){
   requirePermission_(u,'deleteLeads');
 
@@ -319,6 +320,18 @@ function moveLeadToDeleted_(u,b){
     throw new Error('Lead is already in Deleted Leads.');
   }
 
+  const t=now_();
+  lead.deletedAt=t;
+  lead.deletedBy=u.userId;
+  lead.updatedAt=t;
+  lead.updatedBy=u.userId;
+
+  upsert_(db_().getSheetByName('LEADS'),'leadId',lead.leadId,lead);
+
+  audit_(u,'DELETE_LEAD','LEAD',lead.leadId,'Lead moved to Deleted Leads');
+
+  return {success:true};
+}
 
 function moveLeadsToDeleted_(u,b){
   requirePermission_(u,'deleteLeads');
@@ -351,20 +364,8 @@ function moveLeadsToDeleted_(u,b){
 
   return {success:true,count:leads.length};
 }
-  
 
-  const t=now_();
-  lead.deletedAt=t;
-  lead.deletedBy=u.userId;
-  lead.updatedAt=t;
-  lead.updatedBy=u.userId;
 
-  upsert_(db_().getSheetByName('LEADS'),'leadId',lead.leadId,lead);
-
-  audit_(u,'DELETE_LEAD','LEAD',lead.leadId,'Lead moved to Deleted Leads');
-
-  return {success:true};
-}
 
 
 function listDeletedLeads_(u){
@@ -375,8 +376,6 @@ function listDeletedLeads_(u){
     .sort((a,b)=>new Date(b.deletedAt)-new Date(a.deletedAt));
 }
 
-
-
 function restoreDeletedLead_(u,b){
   requireAdmin_(u);
 
@@ -386,6 +385,17 @@ function restoreDeletedLead_(u,b){
     throw new Error('Lead is not in Deleted Leads.');
   }
 
+  lead.deletedAt='';
+  lead.deletedBy='';
+  lead.updatedAt=now_();
+  lead.updatedBy=u.userId;
+
+  upsert_(db_().getSheetByName('LEADS'),'leadId',lead.leadId,lead);
+
+  audit_(u,'RESTORE_LEAD','LEAD',lead.leadId,'Lead restored from Deleted Leads');
+
+  return {success:true};
+}
 
 function restoreDeletedLeads_(u,b){
   requireAdmin_(u);
@@ -400,7 +410,21 @@ function restoreDeletedLeads_(u,b){
     if(!lead.deletedAt){
       throw new Error('One or more leads are not deleted.');
     }
+  });
 
+  leads.forEach(lead=>{
+    lead.deletedAt='';
+    lead.deletedBy='';
+    lead.updatedAt=now_();
+    lead.updatedBy=u.userId;
+
+    upsert_(db_().getSheetByName('LEADS'),'leadId',lead.leadId,lead);
+
+    audit_(u,'RESTORE_LEAD','LEAD',lead.leadId,'Lead restored from Deleted Leads');
+  });
+
+  return {success:true,count:leads.length};
+}
 
 function permanentlyDeleteLead_(u,b){
   requireAdmin_(u);
@@ -411,6 +435,11 @@ function permanentlyDeleteLead_(u,b){
     throw new Error('Only deleted leads can be permanently deleted.');
   }
 
+  return {
+    success:true,
+    leadId:lead.leadId
+  };
+}
 
 function permanentlyDeleteLeads_(u,b){
   requireAdmin_(u);
@@ -432,43 +461,7 @@ function permanentlyDeleteLeads_(u,b){
     leadIds:leads.map(lead=>lead.leadId)
   };
 }
-  
 
-  return {
-    success:true,
-    leadId:lead.leadId
-  };
-}
-    
-    
-  });
-
-  leads.forEach(lead=>{
-    lead.deletedAt='';
-    lead.deletedBy='';
-    lead.updatedAt=now_();
-    lead.updatedBy=u.userId;
-
-    upsert_(db_().getSheetByName('LEADS'),'leadId',lead.leadId,lead);
-
-    audit_(u,'RESTORE_LEAD','LEAD',lead.leadId,'Lead restored from Deleted Leads');
-  });
-
-  return {success:true,count:leads.length};
-}
-  
-
-  lead.deletedAt='';
-  lead.deletedBy='';
-  lead.updatedAt=now_();
-  lead.updatedBy=u.userId;
-
-  upsert_(db_().getSheetByName('LEADS'),'leadId',lead.leadId,lead);
-
-  audit_(u,'RESTORE_LEAD','LEAD',lead.leadId,'Lead restored from Deleted Leads');
-
-  return {success:true};
-}
 
 
 
