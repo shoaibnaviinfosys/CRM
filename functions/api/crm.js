@@ -497,20 +497,7 @@ function permanentlyDeleteLeads_(u,b){
   };
 }
 
-function permanentlyDeleteLead_(u,b){
-  requireAdmin_(u);
 
-  const lead=getLead_(b.leadId);
-
-  if(!lead.deletedAt){
-    throw new Error('Only deleted leads can be permanently deleted.');
-  }
-
-  return {
-    success:true,
-    leadId:lead.leadId
-  };
-}
 
 function permanentlyDeleteLeads_(u,b){
   requireAdmin_(u);
