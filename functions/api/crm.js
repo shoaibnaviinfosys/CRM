@@ -335,7 +335,7 @@ function moveLeadToDeleted_(u,b){
   lead.updatedAt=t;
   lead.updatedBy=u.userId;
 
-  upsert_(db_().getSheetByName('LEADS'),'leadId',lead.leadId,lead);
+  save_('LEADS',lead);
 
   audit_(u,'DELETE_LEAD','LEAD',lead.leadId,'Lead moved to Deleted Leads');
 
