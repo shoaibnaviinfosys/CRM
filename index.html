@@ -92,7 +92,12 @@ if (
 }
   
   state.page=page;document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('#sidebar').classList.remove('open');const names={home:'Overview',leads:'Lead Management',followups:'Follow-ups',activities:'Activity Log',service:'Service Division',academic:'Navi Infosys Academy',employees:'Employees',reports:'Reports',import:'Import / Export',settings:'Admin Settings'};$('#crumb').textContent=names[page]||page;renderPage()}
-async function refreshLeads(){state.leads=await api('listLeads',{division:state.division==='all'?'all':state.division});}
+async function refreshLeads(){
+  state.leads=await api('listLeads',{
+    division:state.division==='all'?'all':state.division
+  });
+  return state.leads;
+}
 async function refreshWorkspace(){const b=$('#refreshWorkspace');setBusy(b,true,'Refreshing…');try{const page=state.page||'home';await loadBoot();state.page=page;renderPage();toast('Workspace data refreshed.')}catch(e){toast('Refresh failed: '+e.message,true)}finally{setBusy(b,false)}}
 function isFinalStageClient(status){return ['converted','lost'].includes(status)||state.boot?.statuses?.some(s=>s.statusId===status&&(s.isFinal===true||s.isFinal==='true'))}function dueLeads(list=state.leads){return list.filter(l=>l.nextFollowupAt&&!isFinalStageClient(l.status)&&new Date(l.nextFollowupAt)<=new Date())}
 function statCard(label,value,foot,icon){return `<div class="card stat"><div class="stat-top"><span>${label}</span><span>${icon||'•'}</span></div><div class="stat-num">${value}</div><div class="stat-foot">${foot||''}</div></div>`}
