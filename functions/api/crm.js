@@ -377,12 +377,17 @@ function moveLeadsToDeleted_(u,b){
 
 
 
-function listDeletedLeads_(u){
+async function listDeletedLeads_(u){
   requireAdmin_(u);
 
-  return rows_('LEADS')
-    .filter(x=>!!x.deletedAt)
-    .sort((a,b)=>new Date(b.deletedAt)-new Date(a.deletedAt));
+  const result = await STORE.DB.prepare(
+    "SELECT data_json FROM crm_records WHERE table_name='LEADS'"
+  ).all();
+
+  return (result.results || [])
+    .map(r => JSON.parse(r.data_json))
+    .filter(l => !!l.deletedAt)
+    .sort((a,b) => new Date(b.deletedAt) - new Date(a.deletedAt));
 }
 
 function restoreDeletedLead_(u,b){
