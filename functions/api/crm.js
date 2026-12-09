@@ -165,6 +165,10 @@ async function route_(a,b,env){
     case 'deleteLead':return deleteLead_(user,b);
 
 case 'moveLeadToDeleted':return moveLeadToDeleted_(user,b);
+
+
+case 'listDeletedLeads':return listDeletedLeads_(user);
+      
       
     case 'addActivity':return addActivity_(user,b);
     case 'updateStage':return updateStage_(user,b);
