@@ -97,7 +97,15 @@ async function refreshWorkspace(){const b=$('#refreshWorkspace');setBusy(b,true,
 function isFinalStageClient(status){return ['converted','lost'].includes(status)||state.boot?.statuses?.some(s=>s.statusId===status&&(s.isFinal===true||s.isFinal==='true'))}function dueLeads(list=state.leads){return list.filter(l=>l.nextFollowupAt&&!isFinalStageClient(l.status)&&new Date(l.nextFollowupAt)<=new Date())}
 function statCard(label,value,foot,icon){return `<div class="card stat"><div class="stat-top"><span>${label}</span><span>${icon||'•'}</span></div><div class="stat-num">${value}</div><div class="stat-foot">${foot||''}</div></div>`}
 function renderPage(){const p=$('#page');if(!p)return;({home:homePage,leads:leadsPage,service:()=>divisionPage('service'),academic:()=>divisionPage('academic'),followups:followupsPage,activities:activitiesPage,employees:employeesPage,reports:reportsPage,import:importPage,settings:settingsPage}[state.page]||homePage)()}
-function homePage(){const all=state.leads,svc=all.filter(x=>x.division==='service'),aca=all.filter(x=>x.division==='academic'),due=dueLeads(all),over=due.filter(x=>new Date(x.nextFollowupAt).toDateString()!==new Date().toDateString()),unassigned=all.filter(x=>!x.assignedTo);$('#navDue').textContent=all.filter(l =>
+function homePage(){
+const all=state.user?.role==='admin'
+  ? state.leads
+  : state.leads.filter(l=>canAccessDivisionClient(l.division));
+const svc=all.filter(x=>x.division==='service'),
+aca=all.filter(x=>x.division==='academic'),
+due=dueLeads(all),
+over=due.filter(x=>new Date(x.nextFollowupAt).toDateString()!==new Date().toDateString()),
+unassigned=all.filter(x=>!x.assignedTo);$('#navDue').textContent=all.filter(l =>
   l.nextFollowupAt &&
   !isFinalStageClient(l.status) &&
   new Date(l.nextFollowupAt).toDateString() === new Date().toDateString()
