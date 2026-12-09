@@ -168,6 +168,9 @@ case 'moveLeadToDeleted':return moveLeadToDeleted_(user,b);
 
 
 case 'listDeletedLeads':return listDeletedLeads_(user);
+
+
+      case 'restoreDeletedLead':return restoreDeletedLead_(user,b);
       
       
     case 'addActivity':return addActivity_(user,b);
@@ -304,6 +307,29 @@ function listDeletedLeads_(u){
   return rows_('LEADS')
     .filter(x=>!!x.deletedAt)
     .sort((a,b)=>new Date(b.deletedAt)-new Date(a.deletedAt));
+}
+
+
+
+function restoreDeletedLead_(u,b){
+  requireAdmin_(u);
+
+  const lead=getLead_(b.leadId);
+
+  if(!lead.deletedAt){
+    throw new Error('Lead is not in Deleted Leads.');
+  }
+
+  lead.deletedAt='';
+  lead.deletedBy='';
+  lead.updatedAt=now_();
+  lead.updatedBy=u.userId;
+
+  upsert_(db_().getSheetByName('LEADS'),'leadId',lead.leadId,lead);
+
+  audit_(u,'RESTORE_LEAD','LEAD',lead.leadId,'Lead restored from Deleted Leads');
+
+  return {success:true};
 }
 
 
