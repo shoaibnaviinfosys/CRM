@@ -163,6 +163,9 @@ async function route_(a,b,env){
     case 'getLeadDetails':{const l=getLead_(b.leadId);ensureLeadAccess_(user,l,false);return {lead:{...l,...scoreLead_(l,getScoringConfig_())},activities:activitiesFor_(l.leadId),followups:rows_('FOLLOWUPS').filter(x=>x.leadId===l.leadId).sort((a,b)=>new Date(a.dueAt)-new Date(b.dueAt))};}
     case 'saveLead':return await saveLead_(user,b.lead||{});
     case 'deleteLead':return deleteLead_(user,b);
+
+case 'moveLeadToDeleted':return moveLeadToDeleted_(user,b);
+      
     case 'addActivity':return addActivity_(user,b);
     case 'updateStage':return updateStage_(user,b);
     case 'saveFollowup':return saveFollowup_(user,b);
@@ -289,6 +292,16 @@ function moveLeadToDeleted_(u,b){
 
   return {success:true};
 }
+
+
+function listDeletedLeads_(u){
+  requireAdmin_(u);
+
+  return rows_('LEADS')
+    .filter(x=>!!x.deletedAt)
+    .sort((a,b)=>new Date(b.deletedAt)-new Date(a.deletedAt));
+}
+
 
 
 async function saveLead_(u,l){
