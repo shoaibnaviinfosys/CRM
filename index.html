@@ -104,8 +104,10 @@ function statCard(label,value,foot,icon){return `<div class="card stat"><div cla
 function renderPage(){const p=$('#page');if(!p)return;({home:homePage,leads:leadsPage,service:()=>divisionPage('service'),academic:()=>divisionPage('academic'),followups:followupsPage,activities:activitiesPage,employees:employeesPage,reports:reportsPage,import:importPage,settings:settingsPage}[state.page]||homePage)()}
 
 
+
 let crmSyncRunning = false;
 let crmLastFullSync = 0;
+let crmLatestLeadMarker = null;
 
 async function syncCRM(){
   if(crmSyncRunning || !state.token || document.hidden) return;
@@ -116,6 +118,27 @@ async function syncCRM(){
   try{
     const now = Date.now();
 
+    // Lightweight new-lead check every 5 seconds.
+    const check = await api('checkNewLeads');
+    const latestLeadId = check.latestLeadId || '';
+
+    if(crmLatestLeadMarker === null){
+      crmLatestLeadMarker = latestLeadId;
+    }else if(latestLeadId !== crmLatestLeadMarker){
+      crmLatestLeadMarker = latestLeadId;
+
+      const previousData = JSON.stringify(state.leads);
+      await refreshLeads();
+      crmLastFullSync = now;
+
+      if(previousData !== JSON.stringify(state.leads)){
+        renderPage();
+      }
+
+      return;
+    }
+
+    // Full synchronization every 30 seconds.
     if(now - crmLastFullSync >= 30000){
       const previousData = JSON.stringify(state.leads);
 
@@ -142,6 +165,7 @@ document.addEventListener('visibilitychange',()=>{
     syncCRM();
   }
 });
+
 
   
 function homePage(){
