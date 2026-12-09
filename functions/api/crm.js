@@ -73,7 +73,16 @@ if(body.action==='saveLead' && !body.lead?.leadId && result?.leadId){
 export async function onRequestGet({ env }) {
   return json({ok:true,service:'Navi Infosys CRM API',version:CRM.VERSION,backend:'Cloudflare D1'});
 }
-function json(data,status=200)
+function json(data,status=200){
+  return new Response(JSON.stringify(data),{
+    status,
+    headers:{
+      'Content-Type':'application/json; charset=utf-8',
+      'Cache-Control':'no-store'
+    }
+  });
+}
+
 async function checkNewLeads_(DB,token){
   if(!token)throw new Error('Please log in.');
 
