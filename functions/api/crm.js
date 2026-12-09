@@ -26,6 +26,13 @@ export async function onRequestPost({ request, env }) {
   try {
     if (!env.DB) return json({ok:false,error:'D1 binding DB is missing. Add the DB binding and redeploy Pages.'},503);
     const body = await request.json();
+
+if(body.action==='checkNewLeads'){
+  const latestLeadId=await checkNewLeads_(env.DB,body.token);
+  return json({ok:true,data:{latestLeadId},version:CRM.VERSION});
+}
+
+    
     await initStore(env.DB);
     let result;
     try { result = await route_(String(body.action||''), body, env); }
@@ -39,7 +46,40 @@ export async function onRequestPost({ request, env }) {
 export async function onRequestGet({ env }) {
   return json({ok:true,service:'Navi Infosys CRM API',version:CRM.VERSION,backend:'Cloudflare D1'});
 }
-function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}})}
+function json(data,status=200)
+async function checkNewLeads_(DB,token){
+  if(!token)throw new Error('Please log in.');
+
+  const tokenHash=await hash_(token,'navy-session-v2');
+
+  const sr=await DB.prepare(
+    "SELECT data_json FROM crm_records WHERE table_name='SESSIONS' AND record_id=?"
+  ).bind(tokenHash).first();
+
+  const s=sr?JSON.parse(sr.data_json):null;
+
+  if(!s||String(s.active)==='false'||new Date(s.expiresAt).getTime()<Date.now()){
+    throw new Error('Your session expired. Please log in again.');
+  }
+
+  const ur=await DB.prepare(
+    "SELECT data_json FROM crm_records WHERE table_name='USERS' AND record_id=?"
+  ).bind(s.userId).first();
+
+  const u=ur?JSON.parse(ur.data_json):null;
+
+  if(!u||u.deletedAt||String(u.active)==='false'){
+    throw new Error('Account inactive.');
+  }
+
+  const marker=await DB.prepare(
+    "SELECT value FROM crm_meta WHERE key='latest_lead_id'"
+  ).first();
+
+  return marker?.value||'';
+}
+
+{return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}})}
 
 const KEY_FIELDS={LEADS:'leadId',USERS:'userId',ACTIVITIES:'activityId',FOLLOWUPS:'followupId',ASSIGNMENT_HISTORY:'assignmentId',SETTINGS:'key',CUSTOM_FIELDS:'fieldId',FIELD_CONFIG:'fieldKey',CUSTOM_FIELD_VALUES:'leadId',IMPORT_LOGS:'importId',AUDIT_LOGS:'auditId',SESSIONS:'tokenHash',DIVISIONS:'divisionId',SOURCES:'sourceId',STATUSES:'statusId',LOST_REASONS:'reasonId'};
 async function initStore(DB){
@@ -114,7 +154,7 @@ async function route_(a,b,env){
     case 'logout':return logout_(b.token);
     case 'listLeads':return listLeads_(user,b);
     case 'getLeadDetails':{const l=getLead_(b.leadId);ensureLeadAccess_(user,l,false);return {lead:{...l,...scoreLead_(l,getScoringConfig_())},activities:activitiesFor_(l.leadId),followups:rows_('FOLLOWUPS').filter(x=>x.leadId===l.leadId).sort((a,b)=>new Date(a.dueAt)-new Date(b.dueAt))};}
-    case 'saveLead':return saveLead_(user,b.lead||{});
+    case 'saveLead':return await saveLead_(user,b.lead||{});
     case 'deleteLead':return deleteLead_(user,b);
     case 'addActivity':return addActivity_(user,b);
     case 'updateStage':return updateStage_(user,b);
@@ -218,7 +258,7 @@ if (
   return all.sort((a,b)=>new Date(b.updatedAt||0)-new Date(a.updatedAt||0));
 }
 function deleteLead_(u,b){requirePermission_(u,'deleteLeads');const lead=getLead_(b.leadId);ensureLeadAccess_(u,lead,true);lead.archived=true;lead.updatedAt=now_();lead.updatedBy=u.userId;upsert_(db_().getSheetByName('LEADS'),'leadId',lead.leadId,lead);audit_(u,'ARCHIVE_LEAD','LEAD',lead.leadId,'Lead archived by user');return {success:true}}
-function saveLead_(u,l){
+async function saveLead_(u,l){
   const sh=db_().getSheetByName('LEADS'), isNew=!l.leadId;
   requirePermission_(u,isNew?'addLeads':'editLeads');
   const required=requiredFields_(l.division); required.forEach(k=>{if(!String(l[k]||'').trim())throw new Error((fieldLabel_(k)+' is required.'));});
@@ -232,6 +272,15 @@ function saveLead_(u,l){
   if(record.assignedTo){const assignee=findBy_(db_().getSheetByName('USERS'),'userId',record.assignedTo);const access=String(assignee?.divisionAccess||'').split(',');if(!access.includes('all')&&!access.includes(record.division))throw new Error('The selected employee does not have access to this division.');}
   if(!['admin','manager'].includes(u.role) && record.assignedTo && record.assignedTo!==u.userId) throw new Error('Only a manager or admin can assign a lead to another employee.');
   upsert_(sh,'leadId',id,record); audit_(u,isNew?'CREATE_LEAD':'UPDATE_LEAD','LEAD',id,'Lead details saved');
+
+
+if(isNew){
+  await STORE.DB.prepare(
+    "INSERT OR REPLACE INTO crm_meta (key,value) VALUES ('latest_lead_id',?)"
+  ).bind(id).run();
+}
+
+  
   if(isNew) addActivityRecord_(id,'created','Lead created',u,'','');
   if(isNew && record.remarks) addActivityRecord_(id,'other','Initial note: '+record.remarks,u,'','');
   if(record.nextFollowupAt && (!old || old.nextFollowupAt!==record.nextFollowupAt)){if(old){const fs=db_().getSheetByName('FOLLOWUPS');rows_('FOLLOWUPS').filter(x=>x.leadId===id&&x.status==='Pending').forEach(x=>{const rr=findRow_(fs,'followupId',x.followupId);if(rr)fs.getRange(rr,6).setValue('Rescheduled');});}append_(db_().getSheetByName('FOLLOWUPS'),{followupId:id_('FUP'),leadId:id,dueAt:record.nextFollowupAt,type:'Call',note:'Initial follow-up',status:'Pending',createdBy:u.userId,createdAt:t,completedAt:'',completedBy:''});}
