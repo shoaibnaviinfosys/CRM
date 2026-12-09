@@ -38,6 +38,13 @@ if(body.action==='checkNewLeads'){
     try { result = await route_(String(body.action||''), body, env); }
     catch (err) { throw err; }
     await flushStore(env.DB);
+
+if(body.action==='saveLead' && !body.lead?.leadId && result?.leadId){
+  await env.DB.prepare(
+    "INSERT OR REPLACE INTO crm_meta (key,value) VALUES ('latest_lead_id',?)"
+  ).bind(result.leadId).run();
+}
+    
     return json({ok:true,data:result,version:CRM.VERSION});
   } catch (err) {
     return json({ok:false,error:err?.message||'Request failed.'},400);
@@ -274,11 +281,6 @@ async function saveLead_(u,l){
   upsert_(sh,'leadId',id,record); audit_(u,isNew?'CREATE_LEAD':'UPDATE_LEAD','LEAD',id,'Lead details saved');
 
 
-if(isNew){
-  await STORE.DB.prepare(
-    "INSERT OR REPLACE INTO crm_meta (key,value) VALUES ('latest_lead_id',?)"
-  ).bind(id).run();
-}
 
   
   if(isNew) addActivityRecord_(id,'created','Lead created',u,'','');
