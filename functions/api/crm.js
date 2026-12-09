@@ -227,7 +227,7 @@ async function updateMyAccount_(u,b){
 }
 function cleanupFinalStageFollowups_(){const finals=new Set(rows_('STATUSES').filter(x=>String(x.isFinal)==='true'||['converted','lost'].includes(x.statusId)).map(x=>x.statusId));const ids=new Set(rows_('LEADS').filter(x=>finals.has(x.status)).map(x=>x.leadId));const l=db_().getSheetByName('LEADS');l.table.rows.forEach(x=>{if(ids.has(x.leadId))x.nextFollowupAt=''});l.mark();const f=db_().getSheetByName('FOLLOWUPS');f.table.rows.forEach(x=>{if(ids.has(x.leadId)&&x.status==='Pending')x.status='Cancelled'});f.mark()}
 function listLeads_(u,b){
-  let all=rows_('LEADS').filter(x=>String(x.archived)!=='true'&&divisionEnabled_(x.division)); const division=b.division||'all';
+  let all=rows_('LEADS').filter(x=>String(x.archived)!=='true'&&!x.deletedAt&&divisionEnabled_(x.division)); const division=b.division||'all';
 
 
 if (
